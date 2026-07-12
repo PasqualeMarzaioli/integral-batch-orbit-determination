@@ -1,0 +1,10 @@
+# NAIF MICE / CSPICE toolkit (vendor distribution)
+mice/
+
+# macOS
+.DS_Store
+
+# MATLAB autosaves and editor backups
+*.asv
+*.m~
+*.mlx.bak
