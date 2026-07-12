@@ -7,7 +7,7 @@ This repository implements a complete **batch least-squares orbit determination
 (INTEGRAL)**, NORAD catalogue number 27540. The software builds ground-station
 visibility, simulates noisy azimuth–elevation–range (AER) measurements from an
 SGP4/TLE truth orbit, estimates the six-dimensional Cartesian state at a
-chosen epoch under two force models (two-body and two-body with \(J_2\)), and
+chosen epoch under two force models (two-body and two-body with $J_2$), and
 assesses each solution by free-flight propagation against SGP4 over six
 orbital periods.
 
@@ -22,17 +22,17 @@ the main script into [`plots/`](plots/).
 Given a batch of ground-based tracking measurements collected over roughly one
 day, estimate the inertial position and velocity
 
-$$
+```math
 \mathbf{x}(t_0)
 =
 \begin{bmatrix}
-\mathbf{r}(t_0)\\
+\mathbf{r}(t_0) \\
 \mathbf{v}(t_0)
 \end{bmatrix}
 \in\mathbb{R}^{6}
-$$
+```
 
-of INTEGRAL at the estimation epoch \(t_0\), together with a formal covariance
+of INTEGRAL at the estimation epoch $t_0$, together with a formal covariance
 that reflects the information content of the measurements and the assumed
 noise model.
 
@@ -40,7 +40,7 @@ The experiment is designed to answer three concrete questions:
 
 1. How informative is a short polar pass from **Troll** when only angles are
    available?
-2. How much does adding **range**, and/or the **\(J_2\)** zonal harmonic in
+2. How much does adding **range**, and/or the **$J_2$** zonal harmonic in
    the dynamics, improve the formal and predictive accuracy?
 3. What is gained by combining Troll with the long equatorial pass from
    **Kourou**?
@@ -51,13 +51,13 @@ The experiment is designed to answer three concrete questions:
 
 ### 2.1 Constants
 
-$$
-\mu = 398600.4418\,\mathrm{km^{3}\,s^{-2}},
+```math
+\mu = 398600.4418\,\mathrm{km}^{3}\,\mathrm{s}^{-2},
 \qquad
 J_2 = 1.08262668\times 10^{-3},
 \qquad
 R_e = 6378.137\,\mathrm{km}.
-$$
+```
 
 Earth’s figure is treated as the WGS 84 ellipsoid for station geodesy
 (Mapping Toolbox). Earth orientation for the inertial-to-fixed rotation uses
@@ -68,95 +68,98 @@ the IAU-2000/2006 model (`dcmeci2ecef`).
 In an Earth-centred inertial frame the unperturbed translational equation of
 motion is
 
-$$
+```math
 \ddot{\mathbf{r}}
 =
 -\mu\,\frac{\mathbf{r}}{r^{3}},
 \qquad
-r=\|\mathbf{r}\|.
-$$
+r=\lVert\mathbf{r}\rVert.
+```
 
 The first-order system integrated by `ode113` is
 
-$$
+```math
 \frac{\mathrm{d}}{\mathrm{d}t}
-\begin{bmatrix}\mathbf{r}\\\mathbf{v}\end{bmatrix}
+\begin{bmatrix}
+\mathbf{r} \\
+\mathbf{v}
+\end{bmatrix}
 =
 \begin{bmatrix}
-\mathbf{v}\\
+\mathbf{v} \\
 -\mu\,\mathbf{r}/r^{3}
 \end{bmatrix}.
-$$
+```
 
-### 2.3 First zonal harmonic \(J_2\)
+### 2.3 First zonal harmonic $J_2$
 
-When enabled, the acceleration is augmented by the classical \(J_2\)
+When enabled, the acceleration is augmented by the classical $J_2$
 perturbation (same form as in `orbitalDynamics`):
 
-$$
+```math
 \mathbf{a}_{J_2}
 =
 \frac{3}{2}\,J_2\,\mu\,\frac{R_e^{2}}{r^{5}}
 \begin{bmatrix}
-x\,(5z^{2}/r^{2}-1)\\
-y\,(5z^{2}/r^{2}-1)\\
+x\,(5z^{2}/r^{2}-1) \\
+y\,(5z^{2}/r^{2}-1) \\
 z\,(5z^{2}/r^{2}-3)
 \end{bmatrix},
-$$
+```
 
 so that
 
-$$
+```math
 \ddot{\mathbf{r}}
 =
 -\mu\,\frac{\mathbf{r}}{r^{3}}
 +
 \mathbf{a}_{J_2}.
-$$
+```
 
-INTEGRAL flies a highly eccentric HEO (\(e\approx 0.86\)). Near perigee the
-\(J_2\) term is non-negligible; over multi-day free flight even a small force
+INTEGRAL flies a highly eccentric HEO ($e\approx 0.86$). Near perigee the
+$J_2$ term is non-negligible; over multi-day free flight even a small force
 mismatch accumulates into large along-track error. Comparing solutions with
-and without \(J_2\) therefore probes dynamics consistency against the richer
+and without $J_2$ therefore probes dynamics consistency against the richer
 SGP4 truth model.
 
 ### 2.4 Semimajor axis and its sensitivity
 
 The osculating semimajor axis follows from the vis-viva integral
 
-$$
+```math
 a
 =
 \left(
 \frac{2}{r}-\frac{v^{2}}{\mu}
 \right)^{-1},
 \qquad
-v=\|\mathbf{v}\|.
-$$
+v=\lVert\mathbf{v}\rVert.
+```
 
 Its gradient with respect to the Cartesian state,
 
-$$
+```math
 \frac{\partial a}{\partial\mathbf{x}}
 =
 \frac{\partial a}{\partial(\mathbf{r},\mathbf{v})},
-$$
+```
 
 is available analytically (`semimajorAxisGradient`) and is verified by central
 finite differences. Mapping the formal covariance through this gradient yields
 
-$$
+```math
 \sigma_a
 =
 \sqrt{
-\max\!\left(
+\max\left(
 0,\;
 \frac{\partial a}{\partial\mathbf{x}}\,
 P\,
-\frac{\partial a}{\partial\mathbf{x}}^{\!\top}
+\frac{\partial a}{\partial\mathbf{x}}^{\top}
 \right)
 }.
-$$
+```
 
 ---
 
@@ -166,48 +169,48 @@ $$
 
 | Station | Latitude | Longitude | Altitude |
 |---|---:|---:|---:|
-| Kourou (French Guiana) | \(5.25144^\circ\) | \(-52.80466^\circ\) | \(-0.01467\,\mathrm{km}\) |
-| Troll (Antarctica) | \(-72.011977^\circ\) | \(2.536103^\circ\) | \(1.298\,\mathrm{km}\) |
+| Kourou (French Guiana) | $5.25144^\circ$ | $-52.80466^\circ$ | $-0.01467\,\mathrm{km}$ |
+| Troll (Antarctica) | $-72.011977^\circ$ | $2.536103^\circ$ | $1.298\,\mathrm{km}$ |
 
 Both stations use
 
-$$
+```math
 \sigma_{\mathrm{az}}=\sigma_{\mathrm{el}}=0.125^\circ,
 \qquad
 \sigma_{\rho}=0.01\,\mathrm{km}.
-$$
+```
 
 ### 3.2 From inertial state to AER
 
-At each measurement epoch \(t_k\):
+At each measurement epoch $t_k$:
 
-1. Propagate \(\mathbf{x}(t_0)\) to \(\mathbf{x}(t_k)\) with `ode113`
-   (relative tolerance \(10^{-11}\), absolute tolerance \(10^{-12}\)).
+1. Propagate $\mathbf{x}(t_0)$ to $\mathbf{x}(t_k)$ with `ode113`
+   (relative tolerance $10^{-11}$, absolute tolerance $10^{-12}$).
 2. Rotate the inertial position into the Earth-fixed frame with the
-   IAU-2000/2006 DCM \(R(t_k)\):
+   IAU-2000/2006 DCM $R(t_k)$:
 
-$$
+```math
 \mathbf{r}_{\mathrm{ECEF}}(t_k)=R(t_k)\,\mathbf{r}(t_k).
-$$
+```
 
 3. Convert the station geodetic coordinates to ECEF, form the topocentric
    ENU vector, and extract
 
-$$
+```math
 \rho
 =
-\|\mathbf{r}_{\mathrm{sat}}-\mathbf{r}_{\mathrm{sta}}\|,
+\lVert\mathbf{r}_{\mathrm{sat}}-\mathbf{r}_{\mathrm{sta}}\rVert,
 \qquad
 \mathrm{az},\;\mathrm{el}.
-$$
+```
 
-A sample is declared **visible** when \(\mathrm{el}\ge 0^\circ\).
+A sample is declared **visible** when $\mathrm{el}\ge 0^\circ$.
 
 ### 3.3 Visibility of the reference arc
 
-Using the initial Keplerian estimate (no \(J_2\)) over
-\(t\in[t_0,\,t_f]\) with \(t_0=\) 2025-10-27 07:10:57.769 UTC and
-\(t_f=\) 2025-10-28 10:00:00 UTC at \(60\,\mathrm{s}\) cadence:
+Using the initial Keplerian estimate (no $J_2$) over
+$t\in[t_0,\,t_f]$ with $t_0 =$ 2025-10-27 07:10:57.769 UTC and
+$t_f =$ 2025-10-28 10:00:00 UTC at $60\,\mathrm{s}$ cadence:
 
 | Station | Visible from | Visible until |
 |---|---|---|
@@ -239,20 +242,20 @@ kilometres and aligned to the same UTC grid as the visibility schedule.
 
 SGP4 mean motion on the TLE implies an orbital period of
 
-$$
+```math
 T_{\mathrm{SGP4}}
 =
 \frac{86400}{n}
 =
 227965.985891807824\,\mathrm{s}
 \approx 2.6385\,\mathrm{d}.
-$$
+```
 
 ### 4.2 Measurement simulation
 
 Truth AER samples at visible epochs receive independent Gaussian noise:
 
-$$
+```math
 \tilde{\mathrm{az}}
 =
 \mathrm{az}+\eta_{\mathrm{az}},
@@ -264,10 +267,10 @@ $$
 \tilde{\rho}
 =
 \rho+\eta_{\rho},
-$$
+```
 
-with \(\eta\sim\mathcal{N}(0,\sigma^{2})\) and the sigmas of §3.1. After noise
-injection, any sample with \(\tilde{\mathrm{el}}<0^\circ\) is discarded. With
+with $\eta\sim\mathcal{N}(0,\sigma^{2})$ and the sigmas of §3.1. After noise
+injection, any sample with $\tilde{\mathrm{el}}<0^\circ$ is discarded. With
 seed 42 the accepted counts are **767 (Kourou)** and **69 (Troll)**.
 
 ![Simulated measurement residuals for range, azimuth and elevation, with ±3σ envelopes.](plots/measurement_noise_residuals.png)
@@ -280,62 +283,62 @@ seed 42 the accepted counts are **767 (Kourou)** and **69 (Troll)**.
 
 ### 5.1 Measurement residual
 
-Let \(\mathbf{y}_i\) collect the selected observables at epoch \(i\)
+Let $\mathbf{y}_i$ collect the selected observables at epoch $i$
 (angles only, or angles plus range). The whitened residual is
 
-$$
+```math
 \mathbf{w}_i(\mathbf{x})
 =
 R_i^{-1/2}
 \bigl(
 \mathbf{y}_i-\mathbf{h}_i(\mathbf{x})
 \bigr),
-$$
+```
 
-where \(\mathbf{h}_i\) is the AER prediction of §3.2 and \(R_i\) is diagonal
-with the appropriate \(\sigma^{2}\) entries. Azimuth residuals are wrapped to
-\((-180^\circ,180^\circ]\) before whitening so that the \(0^\circ/360^\circ\)
+where $\mathbf{h}_i$ is the AER prediction of §3.2 and $R_i$ is diagonal
+with the appropriate $\sigma^{2}$ entries. Azimuth residuals are wrapped to
+$(-180^\circ,180^\circ]$ before whitening so that the $0^\circ/360^\circ$
 discontinuity does not corrupt the cost.
 
 ### 5.2 Nonlinear least squares
 
 The batch cost is
 
-$$
+```math
 J(\mathbf{x})
 =
 \frac{1}{2}
 \sum_i
-\|\mathbf{w}_i(\mathbf{x})\|_2^{2}.
-$$
+\lVert\mathbf{w}_i(\mathbf{x})\rVert_2^{2}.
+```
 
 Minimisation uses Levenberg–Marquardt (`lsqnonlin`) on a **scaled** state
 
-$$
+```math
 \boldsymbol{\xi}
 =
 \mathrm{diag}(10^{4},10^{4},10^{4},1,1,1)^{-1}\mathbf{x},
-$$
+```
 
 so that finite-difference steps treat position (km) and velocity (km/s) on
 comparable numerical scales. Central differences, function tolerance
-\(10^{-10}\) and at most 120 iterations are used.
+$10^{-10}$ and at most 120 iterations are used.
 
 ### 5.3 Formal covariance
 
-At the converged estimate the whitened Jacobian \(H\) is factored by thin SVD,
-\(H=U\Sigma V^{\top}\). Full column rank 6 is asserted. The formal covariance
+At the converged estimate the whitened Jacobian $H$ is factored by thin SVD,
+$H=U\Sigma V^{\top}$. Full column rank 6 is asserted. The formal covariance
 is
 
-$$
+```math
 P
 =
-V\,\mathrm{diag}\!\left(\frac{1}{\sigma_j^{2}}\right)V^{\top},
-$$
+V\,\mathrm{diag}\left(\frac{1}{\sigma_j^{2}}\right)V^{\top},
+```
 
-symmetrised as \((P+P^{\top})/2\). Reported scalar summaries include
+symmetrised as $(P+P^{\top})/2$. Reported scalar summaries include
 
-$$
+```math
 \sqrt{\mathrm{tr}\,P_{rr}},
 \qquad
 \sqrt{\mathrm{tr}\,P_{vv}},
@@ -344,13 +347,13 @@ $$
 \qquad
 \chi^{2}_{\nu}
 =
-\frac{\|\mathbf{w}\|_2^{2}}{m-6},
-$$
+\frac{\lVert\mathbf{w}\rVert_2^{2}}{m-6},
+```
 
-where \(m\) is the number of scalar residuals and \(\nu=m-6\).
+where $m$ is the number of scalar residuals and $\nu=m-6$.
 
-A reduced \(\chi^{2}\) near unity indicates statistical consistency between
-residuals and the assumed noise. Values \(\chi^{2}_{\nu}\gg 1\) indicate
+A reduced $\chi^{2}$ near unity indicates statistical consistency between
+residuals and the assumed noise. Values $\chi^{2}_{\nu}\gg 1$ indicate
 unmodelled dynamics or geometry effects that the whitening cannot absorb —
 expected here because the estimator force model is simpler than SGP4.
 
@@ -359,19 +362,19 @@ expected here because the estimator force model is simpler than SGP4.
 ## 6. Experiment design
 
 Six independent solutions share the same measurements and the same SGP4
-initial guess at \(t_0\), but differ in force model, observable set and
+initial guess at $t_0$, but differ in force model, observable set and
 station selection:
 
-| Case | Description | \(J_2\) | Range | Stations |
+| Case | Description | $J_2$ | Range | Stations |
 |---:|---|---|---|---|
 | I | Troll angles | off | off | Troll |
-| II | Troll angles with \(J_2\) | on | off | Troll |
+| II | Troll angles with $J_2$ | on | off | Troll |
 | III | Troll angles and range | off | on | Troll |
-| IV | Troll angles and range with \(J_2\) | on | on | Troll |
+| IV | Troll angles and range with $J_2$ | on | on | Troll |
 | V | Both stations angles and range | off | on | Kourou + Troll |
-| VI | Both stations angles and range with \(J_2\) | on | on | Kourou + Troll |
+| VI | Both stations angles and range with $J_2$ | on | on | Kourou + Troll |
 
-After each solve, the estimated state is propagated for \(6\,T_{\mathrm{SGP4}}\)
+After each solve, the estimated state is propagated for $6\,T_{\mathrm{SGP4}}$
 with the same force model used in that case and compared with a fresh SGP4
 trajectory on the same grid.
 
@@ -437,7 +440,7 @@ use the reference run with seed 42.
 
 ### 9.1 Estimated Cartesian states
 
-| Case | \(r_x\) (km) | \(r_y\) (km) | \(r_z\) (km) | \(v_x\) (km/s) | \(v_y\) (km/s) | \(v_z\) (km/s) |
+| Case | $r_x$ (km) | $r_y$ (km) | $r_z$ (km) | $v_x$ (km/s) | $v_y$ (km/s) | $v_z$ (km/s) |
 |---:|---:|---:|---:|---:|---:|---:|
 | I | −27367.851 | 576.959 | 12258.865 | 1.991183 | 0.021822 | −4.208339 |
 | II | −27360.312 | 576.963 | 12258.114 | 1.989134 | 0.021858 | −4.208006 |
@@ -447,23 +450,23 @@ use the reference run with seed 42.
 | VI | −27395.965 | 124.354 | 12188.319 | 1.997455 | 0.068419 | −4.201299 |
 
 SGP4 truth at the same epoch is approximately
-\((-27352.713,\;560.401,\;12267.069)\,\mathrm{km}\) and
-\((1.985232,\;0.023832,\;-4.207841)\,\mathrm{km\,s^{-1}}\).
+$(-27352.713,\;560.401,\;12267.069)\,\mathrm{km}$ and
+$(1.985232,\;0.023832,\;-4.207841)\,\mathrm{km\,s^{-1}}$.
 
 ### 9.2 Formal metrics
 
-| Case | \(\sqrt{\mathrm{tr}\,P_{rr}}\) (km) | \(\sqrt{\mathrm{tr}\,P_{vv}}\) (km/s) | \(\sigma_a\) (km) | Weighted RMS | Reduced \(\chi^2\) | Cond\((H)\) | Exit |
+| Case | $\sqrt{\mathrm{tr}\,P_{rr}}$ (km) | $\sqrt{\mathrm{tr}\,P_{vv}}$ (km/s) | $\sigma_a$ (km) | Weighted RMS | Reduced $\chi^2$ | Cond$(H)$ | Exit |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| I | 89.707 | \(2.332\times10^{-2}\) | 2931.0 | 0.983 | 1.010 | \(1.07\times10^{6}\) | 3 |
-| II | 89.706 | \(2.333\times10^{-2}\) | 2909.7 | 0.983 | 1.011 | \(1.08\times10^{6}\) | 3 |
-| III | 7.556 | \(8.767\times10^{-4}\) | 9.003 | 3.821 | 15.04 | \(3.11\times10^{7}\) | 3 |
-| IV | 7.572 | \(8.790\times10^{-4}\) | 9.004 | 5.205 | 27.90 | \(3.12\times10^{7}\) | 3 |
-| V | 0.129 | \(1.452\times10^{-5}\) | 0.00529 | 12.80 | 164.2 | \(3.71\times10^{7}\) | 4 |
-| VI | 0.129 | \(1.453\times10^{-5}\) | 0.00528 | 13.88 | 193.1 | \(3.71\times10^{7}\) | 4 |
+| I | 89.707 | $2.332\times10^{-2}$ | 2931.0 | 0.983 | 1.010 | $1.07\times10^{6}$ | 3 |
+| II | 89.706 | $2.333\times10^{-2}$ | 2909.7 | 0.983 | 1.011 | $1.08\times10^{6}$ | 3 |
+| III | 7.556 | $8.767\times10^{-4}$ | 9.003 | 3.821 | 15.04 | $3.11\times10^{7}$ | 3 |
+| IV | 7.572 | $8.790\times10^{-4}$ | 9.004 | 5.205 | 27.90 | $3.12\times10^{7}$ | 3 |
+| V | 0.129 | $1.452\times10^{-5}$ | 0.00529 | 12.80 | 164.2 | $3.71\times10^{7}$ | 4 |
+| VI | 0.129 | $1.453\times10^{-5}$ | 0.00528 | 13.88 | 193.1 | $3.71\times10^{7}$ | 4 |
 
 ### 9.3 Six-orbit prediction errors
 
-| Case | Max \(\|\Delta\mathbf{r}\|\) (km) | RMS \(\|\Delta\mathbf{r}\|\) (km) | Max \(\|\Delta\mathbf{v}\|\) (km/s) | RMS \(\|\Delta\mathbf{v}\|\) (km/s) |
+| Case | Max $\lVert\Delta\mathbf{r}\rVert$ (km) | RMS $\lVert\Delta\mathbf{r}\rVert$ (km) | Max $\lVert\Delta\mathbf{v}\rVert$ (km/s) | RMS $\lVert\Delta\mathbf{v}\rVert$ (km/s) |
 |---:|---:|---:|---:|---:|
 | I | 64237.4 | 18357.0 | 8.794 | 1.750 |
 | II | 44925.5 | 10764.0 | 8.790 | 1.299 |
@@ -474,7 +477,7 @@ SGP4 truth at the same epoch is approximately
 
 ![Individual position and velocity error histories for cases I–VI over six orbital periods.](plots/individual_trajectory_errors.png)
 
-*Figure 4. Semilog position (left) and velocity (right) error norms for each case versus normalised time \(t/T_{\mathrm{SGP4}}\).*
+*Figure 4. Semilog position (left) and velocity (right) error norms for each case versus normalised time $t/T_{\mathrm{SGP4}}$.*
 
 ![Combined overlay of position and velocity errors for all six navigation cases.](plots/combined_trajectory_errors.png)
 
@@ -489,38 +492,38 @@ SGP4 truth at the same epoch is approximately
 A single short pass near the south polar region provides a narrow observability
 corridor. Angles constrain the line-of-sight direction but leave a large
 uncertainty along the line of sight; that projects into
-\(\sqrt{\mathrm{tr}\,P_{rr}}\approx 90\,\mathrm{km}\) and
-\(\sigma_a\sim 3\times10^{3}\,\mathrm{km}\). Reduced \(\chi^{2}\approx 1\)
+$\sqrt{\mathrm{tr}\,P_{rr}}\approx 90\,\mathrm{km}$ and
+$\sigma_a\sim 3\times10^{3}\,\mathrm{km}$. Reduced $\chi^{2}\approx 1$
 shows that the fit is *statistically* healthy — the problem is geometric
 information, not convergence failure.
 
 ### 10.2 Why range helps the formal solution
 
 Range breaks the line-of-sight scale ambiguity. For Troll, adding range
-reduces \(\sqrt{\mathrm{tr}\,P_{rr}}\) by about an order of magnitude and
-collapses \(\sigma_a\) to \(\sim 9\,\mathrm{km}\). The same tightening raises
-reduced \(\chi^{2}\) (to ~15–28): once the geometry is tightly constrained,
-mismatches between the two-body/\(J_2\) predictor and SGP4 truth become
+reduces $\sqrt{\mathrm{tr}\,P_{rr}}$ by about an order of magnitude and
+collapses $\sigma_a$ to $\sim 9\,\mathrm{km}$. The same tightening raises
+reduced $\chi^{2}$ (to ~15–28): once the geometry is tightly constrained,
+mismatches between the two-body/$J_2$ predictor and SGP4 truth become
 visible in the whitened residuals.
 
 ### 10.3 Why Kourou dominates predictive accuracy
 
 The Kourou pass lasts many hours and samples a completely different viewing
 geometry. Combining both stations with range (cases V–VI) drives formal
-position uncertainty below \(0.13\,\mathrm{km}\) and \(\sigma_a\) to
+position uncertainty below $0.13\,\mathrm{km}$ and $\sigma_a$ to
 millimetre scale. Six-orbit RMS position error falls from
-\(\mathcal{O}(10^{4})\,\mathrm{km}\) (Troll-only) to
-\(\mathcal{O}(10^{3})\,\mathrm{km}\) (both stations). The remaining growth is
+$\mathcal{O}(10^{4})\,\mathrm{km}$ (Troll-only) to
+$\mathcal{O}(10^{3})\,\mathrm{km}$ (both stations). The remaining growth is
 dominated by **force-model difference** (estimator vs SGP4) on a
 multi-day HEO arc, not by a failure of the batch solver.
 
-### 10.4 Role of \(J_2\)
+### 10.4 Role of $J_2$
 
-Enabling \(J_2\) produces modest changes in the estimated state and, for the
+Enabling $J_2$ produces modest changes in the estimated state and, for the
 angles-only Troll cases, a clear reduction of six-orbit position RMS
 (case I → II). For the strongly constrained dual-station solutions the
 formal metrics barely move, while prediction errors improve only slightly —
-again consistent with a residual SGP4-versus-\(J_2\) model gap rather than
+again consistent with a residual SGP4-versus-$J_2$ model gap rather than
 with a lack of measurements.
 
 ---
@@ -529,13 +532,13 @@ with a lack of measurements.
 
 The main script asserts, for every case:
 
-1. **Convergence** — `lsqnonlin` exit flag \(>0\).
+1. **Convergence** — `lsqnonlin` exit flag $>0$.
 2. **Covariance symmetry** —
-   \(\|P-P^{\top}\|_F < 10^{-10}\,\|P\|_F\) (with a unit floor on the scale).
+   $\lVert P-P^{\top}\rVert_F < 10^{-10}\,\lVert P\rVert_F$ (with a unit floor on the scale).
 3. **Positive semidefiniteness** — minimum eigenvalue of the symmetrised
    covariance above a tiny negative tolerance.
 4. **Observability** — numerical rank of the whitened Jacobian equal to 6.
-5. **Semimajor-axis gradient** — analytical \(\partial a/\partial\mathbf{x}\)
+5. **Semimajor-axis gradient** — analytical $\partial a/\partial\mathbf{x}$
    matches central finite differences.
 6. **Finite free-flight errors** — all position and velocity error samples
    over six periods are finite.
@@ -553,11 +556,11 @@ The reference run ends with:
   epoch state and a transparent SVD-based covariance without process-noise
   tuning.
 - **Why compare against SGP4?** SGP4 is the operational TLE propagator and
-  provides an independent “truth” that includes effects beyond \(J_2\). The
+  provides an independent “truth” that includes effects beyond $J_2$. The
   comparison therefore stresses both geometry and dynamics fidelity.
-- **Why report reduced \(\chi^{2}\)?** Formal sigmas alone can look
+- **Why report reduced $\chi^{2}$?** Formal sigmas alone can look
   optimistic when the measurement model is tighter than the dynamics. Reduced
-  \(\chi^{2}\) exposes that tension quantitatively.
+  $\chi^{2}$ exposes that tension quantitatively.
 - **Units.** All internal dynamics and states use kilometres and seconds;
   angular observables are in degrees; plots follow the same conventions.
 
