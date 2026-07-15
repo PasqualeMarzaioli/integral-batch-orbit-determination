@@ -183,7 +183,7 @@ Levenberg-Marquardt (`lsqnonlin`) uses central differences on the scaled state
 
 ```math
 \boldsymbol\xi
-=\operatorname{diag}(10^4,10^4,10^4,1,1,1)^{-1}\mathbf x.
+=\mathrm{diag}(10^4,10^4,10^4,1,1,1)^{-1}\mathbf x.
 ```
 
 All six solves start from the independently propagated Keplerian estimate at
@@ -195,7 +195,7 @@ For the whitened Jacobian `H = U Sigma V^T`, the script asserts full column
 rank and forms
 
 ```math
-P=V\operatorname{diag}(\sigma_j^{-2})V^T.
+P=V\mathrm{diag}(\sigma_j^{-2})V^T.
 ```
 
 This is a conditional, noise-only covariance for the assumed local model. It
