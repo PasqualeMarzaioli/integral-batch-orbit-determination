@@ -1,11 +1,11 @@
 % simulateMeasurements.m — Noisy AER measurements with horizon rejection.
 % For each station and visible epoch, adds independent Gaussian noise to
-% truth AER, wraps azimuth to [0, 360), and rejects samples whose noisy
+% reference AER, wraps azimuth to [0, 360), and rejects samples whose noisy
 % elevation falls below the horizon (el < 0).
 % Author: Pasquale Marzaioli
 
 function measurements = simulateMeasurements(epochs, truthAer, visibility, stations)
-% Draw independent Gaussian sensor errors and reject noisy sub-horizon angles.
+% Draw independent Gaussian sensor errors from visible reference samples.
 measurements = table();
 for stationIndex = 1:height(stations)
     allIndices = (1:numel(epochs)).';

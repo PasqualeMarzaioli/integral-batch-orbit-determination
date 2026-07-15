@@ -1,5 +1,5 @@
 % integral_batch_orbit_determination.m — Track INTEGRAL and solve batch orbit determination.
-% The script builds visibility, simulates SGP4 measurements, fits six states, and assesses them.
+% The script builds visibility, simulates SGP4-reference measurements, fits six states, and assesses them.
 % Author: Pasquale Marzaioli
 
 clear;
@@ -17,7 +17,7 @@ initialEstimateEpoch = datetime(2025, 10, 26, 1, 10, 57, 769, ...
     "TimeZone", "UTC", "Format", "yyyy-MM-dd'T'HH:mm:ss.SSS");
 estimationEpoch = datetime(2025, 10, 27, 7, 10, 57, 769, ...
     "TimeZone", "UTC", "Format", "yyyy-MM-dd'T'HH:mm:ss.SSS");
-finalObservationEpoch = datetime(2025, 10, 28, 10, 0, 0, 0, ...
+finalObservationEpoch = datetime(2025, 10, 28, 9, 59, 57, 769, ...
     "TimeZone", "UTC", "Format", "yyyy-MM-dd'T'HH:mm:ss.SSS");
 measurementStep = 60; % s
 
@@ -43,22 +43,28 @@ integrationOptions = odeset("RelTol", 1e-11, "AbsTol", 1e-12);
 %% Keplerian visibility from Kourou and Troll
 
 observationEpochs = (estimationEpoch:seconds(measurementStep):finalObservationEpoch).';
+assert(observationEpochs(end) == finalObservationEpoch, ...
+    "The configured final observation epoch is not aligned with the sample grid.");
 observationOffsets = seconds(observationEpochs - initialEstimateEpoch);
-observationRotations = dcmeci2ecef('IAU-2000/2006', observationEpochs);
+observationRotations = inertialToEarthFixedRotations(observationEpochs);
+rotationOrthogonalityError = pagemtimes(observationRotations, ...
+    permute(observationRotations, [2, 1, 3])) - eye(3);
+assert(max(abs(rotationOrthogonalityError), [], "all") < 1e-12, ...
+    "An inertial-to-Earth-fixed rotation is not orthogonal.");
 keplerianObservationStates = propagateFromEpoch(initialEstimate, ...
     observationOffsets, muEarth, earthJ2, earthEquatorialRadius, false, integrationOptions);
 
 predictedAer = zeros(numel(observationEpochs), 3, height(stations));
-visibility = false(numel(observationEpochs), height(stations));
+plannedVisibility = false(numel(observationEpochs), height(stations));
 for stationIndex = 1:height(stations)
     predictedAer(:, :, stationIndex) = statesToAer(keplerianObservationStates, ...
         observationRotations, stations(stationIndex, :), earthEllipsoid);
-    visibility(:, stationIndex) = predictedAer(:, 2, stationIndex) >= 0;
+    plannedVisibility(:, stationIndex) = predictedAer(:, 2, stationIndex) >= 0;
 end
 
 visibilityWindows = table();
 for stationIndex = 1:height(stations)
-    stationWindows = logicalWindows(observationEpochs, visibility(:, stationIndex));
+    stationWindows = logicalWindows(observationEpochs, plannedVisibility(:, stationIndex));
     stationWindows.Station = repmat(string(stations.Properties.RowNames{stationIndex}), ...
         height(stationWindows), 1);
     visibilityWindows = [visibilityWindows; stationWindows]; %#ok<AGROW>
@@ -67,14 +73,14 @@ visibilityWindows = movevars(visibilityWindows, "Station", "Before", 1);
 fprintf("Visibility windows from the initial Keplerian state:\n");
 disp(visibilityWindows);
 
-plotVisibilityProfiles(observationEpochs, predictedAer, visibility, stations, ...
+plotVisibilityProfiles(observationEpochs, predictedAer, plannedVisibility, stations, ...
     "Predicted azimuth and elevation", "visibility_profiles", ...
     saveFigures, figureDirectory);
-plotVisibilityZooms(observationEpochs, predictedAer, visibility, stations, ...
+plotVisibilityZooms(observationEpochs, predictedAer, plannedVisibility, stations, ...
     "Visibility-window azimuth and elevation", "visibility_window_profiles", ...
     saveFigures, figureDirectory);
 
-%% SGP4 truth and noisy measurements
+%% SGP4 synthetic reference and noisy measurements
 
 tleArtifact = writeTemporaryTle(tleLine1, tleLine2);
 tleFile = tleArtifact.File;
@@ -93,27 +99,35 @@ assert(max(abs(seconds(truthEpochs - observationEpochs))) < 1e-6, ...
     "SGP4 and visibility epoch grids are misaligned after timestamp matching.");
 
 truthAer = zeros(numel(observationEpochs), 3, height(stations));
+referenceVisibility = false(numel(observationEpochs), height(stations));
 for stationIndex = 1:height(stations)
     truthAer(:, :, stationIndex) = statesToAer(truthStates, observationRotations, ...
         stations(stationIndex, :), earthEllipsoid);
+    referenceVisibility(:, stationIndex) = truthAer(:, 2, stationIndex) >= 0;
 end
+visibilityMismatchCounts = sum(plannedVisibility ~= referenceVisibility, 1);
+fprintf("Planning/reference visibility mismatches: Kourou %d, Troll %d samples.\n", ...
+    visibilityMismatchCounts);
 
 rng(randomSeed, "twister");
-measurements = simulateMeasurements(observationEpochs, truthAer, visibility, stations);
+measurements = simulateMeasurements(observationEpochs, truthAer, referenceVisibility, stations);
 measurementCounts = [sum(measurements.Station == "Kourou"), ...
     sum(measurements.Station == "Troll")];
-assert(isequal(measurementCounts, [767, 69]), ...
+assert(all(measurementCounts > 0), "Each station must contribute measurements.");
+assert(isequal(measurementCounts, [766, 69]), ...
     "The deterministic measurement-count regression changed.");
+assert(all(measurements.TruthElDeg >= 0), ...
+    "A simulated measurement was generated from a sub-horizon reference sample.");
 fprintf("Accepted simulated measurements: Kourou %d, Troll %d.\n", ...
     measurementCounts);
 plotMeasurementResiduals(measurements, stations, "Measurement pass-through residuals", ...
     "measurement_noise_residuals", saveFigures, figureDirectory);
 
-%% Six independent minimum-variance batch solutions
+%% Six independent weighted nonlinear batch solutions
 
-% Initialize each simulated navigation solution from the TLE/SGP4 state
-% at the estimation epoch.
-navigationInitialGuess = truthStates(:, 1);
+% Keep the estimator independent from the synthetic SGP4 reference by using
+% the propagated Keplerian estimate at the estimation epoch.
+navigationInitialGuess = keplerianObservationStates(:, 1);
 caseDefinitions = table((1:6).', ...
     ["Troll angles"; "Troll angles with J2"; "Troll angles and range"; ...
      "Troll angles and range with J2"; "Both stations angles and range"; ...
@@ -153,14 +167,42 @@ metricTable = table(caseDefinitions.Case, [solutions.PositionTraceSigma].', ...
     'JacobianCondition', 'ExitFlag'});
 disp(metricTable);
 
+% Compare formal noise-only covariance with the known synthetic-reference
+% error; large normalized distances expose force-model bias directly.
+stateErrorsAtEpoch = stateEstimates - truthStates(:, 1).';
+positionErrorsAtEpoch = vecnorm(stateErrorsAtEpoch(:, 1:3), 2, 2);
+velocityErrorsAtEpoch = vecnorm(stateErrorsAtEpoch(:, 4:6), 2, 2);
+semimajorAxisErrorsAtEpoch = zeros(6, 1);
+stateMahalanobisDistances = zeros(6, 1);
+for caseIndex = 1:6
+    semimajorAxisErrorsAtEpoch(caseIndex) = abs( ...
+        semimajorAxis(stateEstimates(caseIndex, :).', muEarth) ...
+        - semimajorAxis(truthStates(:, 1), muEarth));
+    stateMahalanobisDistances(caseIndex) = sqrt(max(0, ...
+        stateErrorsAtEpoch(caseIndex, :) ...
+        * (solutions(caseIndex).Covariance \ stateErrorsAtEpoch(caseIndex, :).')));
+end
+truthConsistencyTable = table(caseDefinitions.Case, positionErrorsAtEpoch, ...
+    velocityErrorsAtEpoch, semimajorAxisErrorsAtEpoch, ...
+    positionErrorsAtEpoch ./ [solutions.PositionTraceSigma].', ...
+    stateMahalanobisDistances, ...
+    'VariableNames', {'Case', 'PositionErrorKm', 'VelocityErrorKmS', ...
+    'SemimajorAxisErrorKm', 'PositionErrorToFormalSigma', ...
+    'StateMahalanobisDistance'});
+disp(truthConsistencyTable);
+
 %% Six-orbit performance against SGP4
 
 meanMotionRevolutionsPerDay = str2double(tleLine2(53:63));
 sgp4Period = 86400 / meanMotionRevolutionsPerDay;
-performanceOffsets = (0:measurementStep:6 * sgp4Period).';
+performanceSampleCount = round(6 * sgp4Period / measurementStep);
+performanceOffsets = linspace(0, 6 * sgp4Period, performanceSampleCount + 1).';
 performanceEpochs = estimationEpoch + seconds(performanceOffsets);
+performanceStep = performanceOffsets(2);
+assert(abs(performanceOffsets(end) / sgp4Period - 6) < 10 * eps(6), ...
+    "The requested performance grid does not end at exactly six periods.");
 
-performanceScenario = satelliteScenario(estimationEpoch, performanceEpochs(end), measurementStep);
+performanceScenario = satelliteScenario(estimationEpoch, performanceEpochs(end), performanceStep);
 performanceSatellite = satellite(performanceScenario, tleFile, ...
     OrbitPropagator="sgp4", Name="INTEGRAL");
 [performancePosition, performanceVelocity, performanceTruthEpochs] = states( ...
@@ -168,18 +210,13 @@ performanceSatellite = satellite(performanceScenario, tleFile, ...
 performanceTruth = [squeeze(performancePosition); squeeze(performanceVelocity)] / 1000;
 performanceTruthEpochs = performanceTruthEpochs(:);
 
-% The scenario grid can include a final sample slightly beyond six periods;
-% compare only the common requested samples.
-commonCount = min(numel(performanceEpochs), numel(performanceTruthEpochs));
-performanceEpochs = performanceEpochs(1:commonCount);
-performanceOffsets = performanceOffsets(1:commonCount);
-performanceTruth = performanceTruth(:, 1:commonCount);
-performanceTruthEpochs = performanceTruthEpochs(1:commonCount);
+assert(numel(performanceTruthEpochs) == numel(performanceEpochs), ...
+    "The SGP4 performance grid has an unexpected sample count.");
 assert(max(abs(seconds(performanceTruthEpochs - performanceEpochs))) < 1e-6, ...
     "SGP4 and requested performance grids are not aligned.");
 
-positionErrors = zeros(commonCount, 6);
-velocityErrors = zeros(commonCount, 6);
+positionErrors = zeros(numel(performanceEpochs), 6);
+velocityErrors = zeros(numel(performanceEpochs), 6);
 for caseIndex = 1:6
     estimatedHistory = propagateFromEpoch(solutions(caseIndex).State, ...
         performanceOffsets, muEarth, earthJ2, earthEquatorialRadius, ...
@@ -189,6 +226,36 @@ for caseIndex = 1:6
     velocityErrors(:, caseIndex) = vecnorm( ...
         estimatedHistory(4:6, :) - performanceTruth(4:6, :), 2, 1).';
 end
+
+performanceMetricTable = table(caseDefinitions.Case, max(positionErrors).', ...
+    positionErrors(end, :).', sqrt(mean(positionErrors.^2)).', ...
+    max(velocityErrors).', velocityErrors(end, :).', ...
+    sqrt(mean(velocityErrors.^2)).', ...
+    'VariableNames', {'Case', 'MaxPositionErrorKm', 'FinalPositionErrorKm', ...
+    'RmsPositionErrorKm', 'MaxVelocityErrorKmS', 'FinalVelocityErrorKmS', ...
+    'RmsVelocityErrorKmS'});
+disp(performanceMetricTable);
+
+% Starting each simplified force model at the exact reference state isolates
+% free-flight model error from the preceding estimation error.
+modelOnlyPositionErrors = zeros(numel(performanceEpochs), 2);
+modelOnlyVelocityErrors = zeros(numel(performanceEpochs), 2);
+for forceModelIndex = 1:2
+    modelOnlyHistory = propagateFromEpoch(truthStates(:, 1), performanceOffsets, ...
+        muEarth, earthJ2, earthEquatorialRadius, forceModelIndex == 2, integrationOptions);
+    modelOnlyPositionErrors(:, forceModelIndex) = vecnorm( ...
+        modelOnlyHistory(1:3, :) - performanceTruth(1:3, :), 2, 1).';
+    modelOnlyVelocityErrors(:, forceModelIndex) = vecnorm( ...
+        modelOnlyHistory(4:6, :) - performanceTruth(4:6, :), 2, 1).';
+end
+modelOnlyMetricTable = table(["Two-body"; "Two-body + J2"], ...
+    max(modelOnlyPositionErrors).', modelOnlyPositionErrors(end, :).', ...
+    sqrt(mean(modelOnlyPositionErrors.^2)).', max(modelOnlyVelocityErrors).', ...
+    modelOnlyVelocityErrors(end, :).', sqrt(mean(modelOnlyVelocityErrors.^2)).', ...
+    'VariableNames', {'ForceModel', 'MaxPositionErrorKm', 'FinalPositionErrorKm', ...
+    'RmsPositionErrorKm', 'MaxVelocityErrorKmS', 'FinalVelocityErrorKmS', ...
+    'RmsVelocityErrorKmS'});
+disp(modelOnlyMetricTable);
 
 normalizedTime = performanceOffsets / sgp4Period;
 plotIndividualTrajectoryErrors(normalizedTime, positionErrors, velocityErrors, ...
@@ -210,10 +277,12 @@ for caseIndex = 1:6
         "Case %d covariance is not positive semidefinite.", caseIndex);
     assertSemimajorAxisGradient(solutions(caseIndex).State, muEarth);
 end
-assert(all(isfinite(positionErrors), "all") && all(isfinite(velocityErrors), "all"), ...
+assert(all(isfinite(positionErrors), "all") && all(isfinite(velocityErrors), "all") ...
+    && all(isfinite(modelOnlyPositionErrors), "all") ...
+    && all(isfinite(modelOnlyVelocityErrors), "all"), ...
     "Non-finite values occurred in the six-orbit comparison.");
 clear tleArtifact;
-fprintf("Batch orbit-determination verification passed with the INTEGRAL TLE.\n");
+fprintf("Batch orbit-determination verification passed with the INTEGRAL TLE reference.\n");
 
 %% Local functions
 
@@ -251,6 +320,30 @@ end
 history = integrated.';
 end
 
+function rotations = inertialToEarthFixedRotations(epochs)
+% Build reproducible GCRF-to-ITRF rotations from measured IERS daily records.
+% Values are from finals2000A, retrieved 2026-07-15, and linearly interpolated.
+dailyMjd = (60975:60977).';
+dailyDeltaUt1 = [0.0940583; 0.0943517; 0.0944648]; % UT1 - UTC, s
+dailyPolarMotion = [ ...
+    8.94243682943350e-7, 1.56317990386467e-6; ...
+    8.88401678085980e-7, 1.56104672366778e-6; ...
+    8.82768143111488e-7, 1.55980560064414e-6]; % rad
+dailyCipCorrection = [ ...
+    2.00228050298238e-9, 2.08469882877100e-10; ...
+    2.01197677660457e-9, 1.69684788388338e-10; ...
+    2.00712863979348e-9, 1.26051557088479e-10]; % rad
+epochMjd = mjuliandate(epochs);
+assert(all(epochMjd >= dailyMjd(1) & epochMjd <= dailyMjd(end)), ...
+    "The pinned Earth-orientation records do not cover every observation epoch.");
+deltaUt1 = interp1(dailyMjd, dailyDeltaUt1, epochMjd, "linear");
+polarMotionRadians = interp1(dailyMjd, dailyPolarMotion, epochMjd, "linear");
+cipCorrectionRadians = interp1(dailyMjd, dailyCipCorrection, epochMjd, "linear");
+taiMinusUtc = 37 * ones(size(epochMjd)); % Valid throughout the fixed 2025 arc.
+rotations = dcmeci2ecef("IAU-2000/2006", epochs, taiMinusUtc, deltaUt1, ...
+    polarMotionRadians, dCIP=cipCorrectionRadians);
+end
+
 function aer = statesToAer(states, rotations, station, ellipsoid)
 % Convert GCRF/J2000 positions to station-centred AER using precomputed Earth rotation.
 count = size(states, 2);
@@ -280,7 +373,7 @@ windows = table(epochs(startMask), epochs(endMask), ...
 end
 
 function measurements = simulateMeasurements(epochs, truthAer, visibility, stations)
-% Draw independent Gaussian sensor errors and reject noisy sub-horizon angles.
+% Draw independent Gaussian sensor errors from visible reference samples.
 measurements = table();
 for stationIndex = 1:height(stations)
     allIndices = (1:numel(epochs)).';
@@ -419,7 +512,7 @@ solution = struct('State', zeros(6, 1), 'Covariance', zeros(6), ...
 end
 
 function wrapped = wrapTo180Local(angle)
-% Map angular residuals to the principal interval without a toolbox side effect.
+% Map angular residuals to the principal interval [-180, 180).
 wrapped = mod(angle + 180, 360) - 180;
 end
 
@@ -588,6 +681,11 @@ if ~saveFlag
 end
 if ~isfolder(folder)
     mkdir(folder);
+end
+% Hide interactive controls so exported research figures contain only data.
+axesHandles = findall(figureHandle, "Type", "axes");
+for axisIndex = 1:numel(axesHandles)
+    axesHandles(axisIndex).Toolbar.Visible = "off";
 end
 exportgraphics(figureHandle, fullfile(folder, string(fileName) + ".png"), ...
     "Resolution", 300);
