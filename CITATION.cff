@@ -1,0 +1,11 @@
+# CITATION.cff — Define citation metadata for this software repository.
+# GitHub and reference managers use these fields to generate a citation.
+# Author: Pasquale Marzaioli
+cff-version: 1.2.0
+message: "If you use this software or its results, please cite it using these metadata."
+title: "Integral Batch Orbit Determination"
+type: software
+authors:
+  - family-names: "Marzaioli"
+    given-names: "Pasquale"
+repository-code: "https://github.com/PasqualeMarzaioli/integral-batch-orbit-determination"

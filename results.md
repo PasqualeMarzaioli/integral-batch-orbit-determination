@@ -2,166 +2,203 @@
 
 **Author:** Pasquale Marzaioli
 
-This file records the numerical output of a deterministic run of
-`integral_batch_orbit_determination.m` (random seed 42). All quantities use
-kilometres and seconds unless noted.
+This file records the deterministic reference output from
+`integral_batch_orbit_determination.m` with random seed 42. Distances are in
+kilometres, time in seconds, velocity in kilometres per second, and angles in
+degrees unless stated otherwise. MATLAB R2025b Update 5 was used.
 
 ## Run configuration
 
 | Quantity | Value |
 |---|---|
 | Spacecraft | INTEGRAL (NORAD 27540) |
-| TLE epoch / lines | Embedded in the main script |
+| TLE epoch | 2025-10-25T04:33:33.202 UTC |
 | Initial Keplerian epoch | 2025-10-26T01:10:57.769 UTC |
 | Estimation epoch | 2025-10-27T07:10:57.769 UTC |
-| Final observation epoch | 2025-10-28T10:00:00.000 UTC |
-| Measurement cadence | 60 s |
-| Random seed | 42 |
-| Angular noise (1σ) | 0.125° (both stations) |
-| Range noise (1σ) | 0.01 km (both stations) |
-| Earth μ | 398600.4418 km³/s² |
-| Earth J₂ | 1.08262668×10⁻³ |
+| Final observation epoch | 2025-10-28T09:59:57.769 UTC |
+| Observation cadence | 60 s |
+| Random seed | 42 (`twister`) |
+| Angular noise, 1 sigma | 0.125 deg at both stations |
+| Range noise, 1 sigma | 0.01 km at both stations |
+| Earth gravitational parameter | 398600.4418 km^3/s^2 |
+| Earth J2 | 1.08262668e-3 |
 | Equatorial radius | 6378.137 km |
-| SGP4 orbital period | 227965.985891807824 s (≈ 2.6385 d) |
-| Performance horizon | 6 SGP4 periods |
+| TAI-UTC | 37 s |
+| Earth orientation | Measured IERS finals2000A, MJD 60975-60977 |
+| SGP4 period | 227965.985891807824 s |
+| Performance samples | 22798 |
+| Performance cadence | 59.998943516727941 s |
+| Performance endpoint | Exactly 6 periods, 2025-11-12T03:07:33.684 UTC |
 
 ### Ground stations
 
-| Station | Latitude (°) | Longitude (°) | Altitude (km) |
+| Station | Latitude | Longitude | Altitude |
 |---|---:|---:|---:|
-| Kourou | 5.25144 | −52.80466 | −0.01467 |
-| Troll | −72.011977 | 2.536103 | 1.298 |
+| Kourou | 5.25144 deg | -52.80466 deg | -0.01467 km |
+| Troll | -72.011977 deg | 2.536103 deg | 1.298 km |
 
-## Visibility windows (Keplerian prediction)
+## Observation geometry
 
-Visibility is defined as elevation ≥ 0° relative to the local horizon, using
-propagation of the initial Keplerian estimate without J₂.
+The no-J2 Keplerian planning mask gives:
 
 | Station | Start (UTC) | End (UTC) |
 |---|---|---|
 | Kourou | 2025-10-27T18:43:57.769 | 2025-10-28T07:30:57.769 |
 | Troll | 2025-10-27T08:00:57.769 | 2025-10-27T09:09:57.769 |
 
-## Simulated measurements
-
-Truth azimuth, elevation and range are generated from Aerospace Toolbox SGP4
-using the INTEGRAL TLE. Independent Gaussian noise is added; samples that fall
-below the horizon after noise are rejected.
+The planning and SGP4-reference masks differ by one sample at each station.
+Measurements are generated from the reference mask, then rejected if noisy
+elevation is below the horizon.
 
 | Station | Accepted samples |
 |---|---:|
-| Kourou | 767 |
+| Kourou | 766 |
 | Troll | 69 |
-| **Total** | **836** |
+| **Total** | **835** |
 
-## SGP4 truth state at the estimation epoch
+## SGP4 synthetic-reference state
 
-Cartesian inertial state (km, km/s) at 2025-10-27T07:10:57.769 UTC:
+GCRF Cartesian state at 2025-10-27T07:10:57.769 UTC:
 
 | Component | Value |
 |---|---:|
-| \(r_x\) | −27352.712753275140 km |
-| \(r_y\) | 560.400678713032 km |
-| \(r_z\) | 12267.068960966921 km |
-| \(v_x\) | 1.985231868975 km/s |
-| \(v_y\) | 0.023832474808 km/s |
-| \(v_z\) | −4.207840549951 km/s |
+| rx | -27352.712753275140 km |
+| ry | 560.400678713032 km |
+| rz | 12267.068960966921 km |
+| vx | 1.985231868975 km/s |
+| vy | 0.023832474808 km/s |
+| vz | -4.207840549951 km/s |
+
+The estimator is not initialized from this state. It starts from the initial
+Keplerian estimate propagated independently to the estimation epoch; that
+initial guess is about 157.405 km and 0.014537 km/s from the reference.
 
 ## Case definitions
 
-| Case | Description | J₂ | Range | Stations |
+| Case | Description | J2 | Range | Stations |
 |---:|---|---|---|---|
 | I | Troll angles | off | off | Troll |
-| II | Troll angles with J₂ | on | off | Troll |
+| II | Troll angles with J2 | on | off | Troll |
 | III | Troll angles and range | off | on | Troll |
-| IV | Troll angles and range with J₂ | on | on | Troll |
-| V | Both stations angles and range | off | on | Kourou + Troll |
-| VI | Both stations angles and range with J₂ | on | on | Kourou + Troll |
+| IV | Troll angles and range with J2 | on | on | Troll |
+| V | Both stations, angles and range | off | on | Kourou + Troll |
+| VI | Both stations, angles and range with J2 | on | on | Kourou + Troll |
 
 ## Estimated states at the estimation epoch
 
-| Case | \(r_x\) (km) | \(r_y\) (km) | \(r_z\) (km) | \(v_x\) (km/s) | \(v_y\) (km/s) | \(v_z\) (km/s) |
+| Case | rx | ry | rz | vx | vy | vz |
 |---:|---:|---:|---:|---:|---:|---:|
-| I | −27367.850667375871 | 576.959404433231 | 12258.864657050759 | 1.991183298353 | 0.021821716568 | −4.208339363151 |
-| II | −27360.311644922142 | 576.962659337678 | 12258.114456280440 | 1.989134346232 | 0.021857612240 | −4.208006347615 |
-| III | −27367.229871589774 | 456.968859719057 | 12248.494178919040 | 1.990612719741 | 0.028365523755 | −4.207308289374 |
-| IV | −27374.322817505625 | 438.930015099681 | 12237.509115665212 | 1.992335861786 | 0.026953762021 | −4.206319942383 |
-| V | −27388.259605971572 | 137.001885949534 | 12200.533708479783 | 1.995519785932 | 0.066996813790 | −4.202419704933 |
-| VI | −27395.964558294796 | 124.354438844690 | 12188.319393682252 | 1.997454935671 | 0.068419148416 | −4.201299269558 |
+| I | -27348.1244756334 | 576.733040184762 | 12258.4308538559 | 1.98600385502157 | 0.0221419594295647 | -4.20800888535507 |
+| II | -27340.5933392621 | 576.737300611700 | 12257.6815222825 | 1.98395618406591 | 0.0221777243051154 | -4.20767579509755 |
+| III | -27367.0446804894 | 452.050081469402 | 12248.5250459982 | 1.99054998329226 | 0.0289136585390942 | -4.20731310447858 |
+| IV | -27374.1231148893 | 434.154488202428 | 12237.5592492865 | 1.99227051863446 | 0.0274771835017009 | -4.20632684900093 |
+| V | -27388.3044845833 | 136.450977857329 | 12200.4560488424 | 1.99553111206602 | 0.0670583109589392 | -4.20241244992742 |
+| VI | -27396.0190421911 | 123.675674070215 | 12188.2247092603 | 1.99746873437737 | 0.0684950163816909 | -4.20129036523041 |
 
 ## Formal navigation metrics
 
-Formal uncertainties come from the SVD of the whitened measurement Jacobian.
-\(\sqrt{\mathrm{tr}\,P_{rr}}\) and \(\sqrt{\mathrm{tr}\,P_{vv}}\) are compact
-position and velocity uncertainty summaries. The semimajor-axis standard
-deviation uses the analytical vis-viva gradient. Weighted residual RMS and
-reduced \(\chi^2\) are computed from the whitened residual vector. Exit flags
-are those returned by `lsqnonlin` (positive values indicate convergence).
+The covariance is the inverse normal matrix of the whitened local Jacobian;
+it is conditional on the simplified force model and independent Gaussian
+measurement noise. It is not scaled to hide model mismatch.
 
-| Case | \(\sqrt{\mathrm{tr}\,P_{rr}}\) (km) | \(\sqrt{\mathrm{tr}\,P_{vv}}\) (km/s) | \(\sigma_a\) (km) | Weighted RMS | Reduced \(\chi^2\) | Jacobian condition | Exit flag |
+| Case | Sqrt trace Prr | Sqrt trace Pvv | Semimajor-axis sigma | Weighted RMS | Reduced chi-square | Jacobian condition | Exit |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| I | 89.706784239 | 0.0233236979725 | 2931.00638028 | 0.982689536905 | 1.00957321348 | 1.07493942478×10⁶ | 3 |
-| II | 89.7055793345 | 0.0233270681057 | 2909.72850626 | 0.983148441228 | 1.01051635101 | 1.07517288305×10⁶ | 3 |
-| III | 7.55629163706 | 0.000876720793887 | 9.00264632249 | 3.82149998822 | 15.0397983438 | 3.11164488301×10⁷ | 3 |
-| IV | 7.57202559657 | 0.000878992079192 | 9.00351799998 | 5.2050208983 | 27.90096621 | 3.11789540001×10⁷ | 3 |
-| V | 0.129332586363 | 1.45179527239×10⁻⁵ | 0.00528970299483 | 12.7996637493 | 164.224273131 | 3.7112489254×10⁷ | 4 |
-| VI | 0.12939200287 | 1.45291245356×10⁻⁵ | 0.00528422951349 | 13.8781838109 | 193.065865951 | 3.71283425413×10⁷ | 4 |
+| I | 89.6801061300101 | 0.0233245627495551 | 2881.84080221683 | 1.00244047381210 | 1.05056358097011 | 1.07649580834095e6 | 3 |
+| II | 89.6788825250752 | 0.0233279271068827 | 2861.10988720458 | 1.00309844321055 | 1.05194314526103 | 1.07672918346548e6 | 3 |
+| III | 7.55608718750481 | 0.000876686630480722 | 9.00084345161418 | 3.93675599126431 | 15.9606760253451 | 3.11157023845165e7 | 3 |
+| IV | 7.57185797401532 | 0.000878965606282135 | 9.00166978840512 | 5.29986548746127 | 28.9270390862333 | 3.11783572255384e7 | 3 |
+| V | 0.129979469762742 | 1.45918626155842e-5 | 0.00532135732900469 | 12.7842495565482 | 163.829442574580 | 3.72341692430411e7 | 4 |
+| VI | 0.130042435533348 | 1.46034257415675e-5 | 0.00531985961359901 | 13.8472569069196 | 192.206899653787 | 3.72510081018873e7 | 4 |
 
-### Metric interpretation (summary)
+The semimajor-axis sigmas in cases V and VI are approximately 5.32 m.
 
-- **Angles-only Troll (I–II):** formal position uncertainty is large (~90 km)
-  and \(\sigma_a\) is thousands of kilometres; reduced \(\chi^2 \approx 1\)
-  indicates that the noise model is statistically consistent with the fit.
-- **Adding range at Troll (III–IV):** formal position uncertainty drops by an
-  order of magnitude and \(\sigma_a\) collapses to ~9 km, but reduced \(\chi^2\)
-  rises above 15 — a signature of dynamics/measurement-model mismatch relative
-  to SGP4 truth when range tightly constrains the geometry.
-- **Both stations with range (V–VI):** formal uncertainties become sub-kilometre
-  in position and millimetre-scale in \(\sigma_a\), while reduced \(\chi^2\)
-  grows further (~164–193). The information content is high, but the simple
-  two-body/J₂ force model cannot absorb all differences versus SGP4 over the
-  long, eccentric INTEGRAL arc.
+## Synthetic-reference consistency at the estimation epoch
 
-## Six-orbit prediction errors versus SGP4
+The state Mahalanobis distance is
 
-Each estimated state is propagated with the same force model used in that
-case (two-body or two-body + J₂) for six SGP4 periods and compared with the
-SGP4 trajectory at 60 s steps.
+```math
+d_M=\sqrt{(\hat{\mathbf x}-\mathbf x_{ref})^T
+P^{-1}(\hat{\mathbf x}-\mathbf x_{ref})}.
+```
 
-| Case | Max \(\|\Delta\mathbf{r}\|\) (km) | Final \(\|\Delta\mathbf{r}\|\) (km) | RMS \(\|\Delta\mathbf{r}\|\) (km) | Max \(\|\Delta\mathbf{v}\|\) (km/s) | Final \(\|\Delta\mathbf{v}\|\) (km/s) | RMS \(\|\Delta\mathbf{v}\|\) (km/s) |
+| Case | Position error | Velocity error | Semimajor-axis error | Position error / formal sigma | State Mahalanobis distance |
+|---:|---:|---:|---:|---:|---:|
+| I | 19.0372061348789 | 0.00186604970758319 | 35.3768781845865 | 0.212279032177778 | 24.7758910127651 |
+| II | 22.4028885667439 | 0.00209588057297581 | 316.606877226426 | 0.249812307378828 | 24.0367106021121 |
+| III | 110.856361310901 | 0.00737420956621104 | 331.569468322064 | 14.6711331619120 | 7465.16081858731 |
+| IV | 131.405202660883 | 0.00806955891349314 | 331.532850852265 | 17.3544198942759 | 7134.43315099144 |
+| V | 430.624430629362 | 0.0447661880109381 | 6.25657721234893 | 3313.01882839960 | 175390.932655489 |
+| VI | 445.893014485671 | 0.0467695244207160 | 1.50141673136386 | 3428.82700294649 | 198084.296267390 |
+
+The large normalized distances demonstrate that the formal covariance does not
+represent total state error when the measurement generator and estimator use
+different dynamics. Reduced chi-square near one for cases I-II describes the
+angles residuals, not full-state consistency.
+
+## Exact six-period prediction against SGP4
+
+Each estimate is propagated with its fitting force model and evaluated on a
+grid that includes the exact six-period endpoint.
+
+| Case | Max position | Final position | RMS position | Max velocity | Final velocity | RMS velocity |
 |---:|---:|---:|---:|---:|---:|---:|
-| I | 64237.41394095 | 54718.95511316 | 18357.02519988 | 8.79378308 | 2.95000453 | 1.74984622 |
-| II | 44925.53185637 | 34883.54841762 | 10764.00088285 | 8.79009693 | 2.27410380 | 1.29923431 |
-| III | 46094.38189099 | 35994.36609862 | 11113.99589031 | 8.78171923 | 2.31460571 | 1.32865467 |
-| IV | 45684.61937462 | 35634.51696857 | 11020.05598998 | 8.78825400 | 2.30331789 | 1.31902223 |
-| V | 6626.30522339 | 4356.10650703 | 1404.24895786 | 2.55496106 | 0.422775957 | 0.193293977 |
-| VI | 6549.47540206 | 4334.09968235 | 1366.49375555 | 2.53398368 | 0.423488170 | 0.192043408 |
+| I | 1639.04095227385 | 960.834288119004 | 626.120848592346 | 0.626015923772869 | 0.0973397879789071 | 0.0480999868308349 |
+| II | 42088.6361295355 | 42088.6361295355 | 8866.67339974651 | 8.77720356454543 | 8.77720356454543 | 1.16687073849095 |
+| III | 45619.7949526142 | 35582.5732831055 | 10942.1096870816 | 8.78120381421653 | 2.30948315864906 | 1.31601289468566 |
+| IV | 45211.9227108687 | 35224.4664492586 | 10849.4346521662 | 8.78779647130704 | 2.29812917881034 | 1.30635056233410 |
+| V | 6622.21800165598 | 4365.86162518606 | 1404.41802461185 | 2.55330088792512 | 0.426402928487177 | 0.193190880316429 |
+| VI | 6544.28175107971 | 4342.91821097810 | 1366.60664645844 | 2.53205453029653 | 0.427041574049512 | 0.191911570659021 |
 
-Cases V and VI reduce RMS position error by roughly an order of magnitude
-relative to the Troll-only solutions, confirming the geometric value of the
-long Kourou pass. Residual multi-thousand-kilometre growth over six periods
-is expected for a highly eccentric HEO when the estimator dynamics (two-body
-± J₂) differ from the SGP4 truth model.
+## Model-only control
 
-## Verification
+This control starts each simplified force model at the exact SGP4-reference
+state, eliminating estimation error at the initial epoch.
 
-All automated checks in the main script passed:
+| Force model | Max position | Final position | RMS position | Max velocity | Final velocity | RMS velocity |
+|---|---:|---:|---:|---:|---:|---:|
+| Two-body | 7705.35943394438 | 5061.39591536256 | 1339.96513479953 | 2.95564612499376 | 0.491552735129402 | 0.224896604432063 |
+| Two-body + J2 | 6837.59281731431 | 4505.31101639342 | 1190.41201678332 | 2.64460209318579 | 0.444567400740537 | 0.200797381104172 |
 
-- every batch solve returned a positive `lsqnonlin` exit flag;
-- each formal covariance is symmetric and positive semidefinite (to numerical
-  tolerance);
-- each whitened Jacobian has numerical rank 6;
-- the analytical semimajor-axis gradient matches central finite differences;
-- all six-orbit position and velocity errors are finite.
+The control confirms that force-model difference alone creates roughly
+1.2e3-1.3e3 km RMS position error over the six-period horizon.
 
-**Final message:** Batch orbit-determination verification passed with the INTEGRAL TLE.
+## Verification results
+
+The complete run passed all in-script assertions:
+
+- TLE structure and checksums are valid;
+- observation and performance endpoint grids align exactly;
+- both stations contribute measurements and every retained reference sample
+  has nonnegative true elevation;
+- deterministic counts are Kourou 766 and Troll 69;
+- all six solves return positive exit flags;
+- all whitened Jacobians have numerical rank 6;
+- all covariance matrices are symmetric and positive semidefinite within the
+  stated numerical tolerances;
+- the analytical semimajor-axis gradient passes central finite differences;
+- all fitted and model-only six-period errors are finite.
+
+Additional audit checks produced:
+
+| Check | Result |
+|---|---:|
+| Custom AER vs toolbox, max range difference | 0.018 m |
+| Custom AER vs toolbox, max angular difference | 1.5e-6 deg |
+| J2 acceleration vs potential gradient, relative error | 5.7e-9 |
+| Six-period invariant drift, maximum relative | 8.1e-10 |
+| Covariance perturbation-scale sensitivity, maximum relative | 5.3e-5 |
+| Ignoring EOP, Kourou visible range RMS change | 15.2 m |
+
+Final program message:
+
+> Batch orbit-determination verification passed with the INTEGRAL TLE reference.
 
 ## Generated figures
 
 | File | Content |
 |---|---|
-| [`plots/visibility_profiles.png`](plots/visibility_profiles.png) | Full-arc predicted azimuth and elevation |
-| [`plots/visibility_window_profiles.png`](plots/visibility_window_profiles.png) | Zoomed visible passes |
-| [`plots/measurement_noise_residuals.png`](plots/measurement_noise_residuals.png) | Simulated measurement residuals vs ±3σ |
-| [`plots/individual_trajectory_errors.png`](plots/individual_trajectory_errors.png) | Per-case six-orbit error time histories |
-| [`plots/combined_trajectory_errors.png`](plots/combined_trajectory_errors.png) | Overlay of all six cases |
+| [`plots/visibility_profiles.png`](plots/visibility_profiles.png) | Full-arc Keplerian planning geometry |
+| [`plots/visibility_window_profiles.png`](plots/visibility_window_profiles.png) | Planning visibility close views |
+| [`plots/measurement_noise_residuals.png`](plots/measurement_noise_residuals.png) | Accepted measurement noise and three-sigma bounds |
+| [`plots/individual_trajectory_errors.png`](plots/individual_trajectory_errors.png) | Per-case six-period reference errors |
+| [`plots/combined_trajectory_errors.png`](plots/combined_trajectory_errors.png) | Combined six-case comparison |

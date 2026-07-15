@@ -1,3 +1,7 @@
+# .gitignore — Exclude local vendor, operating-system, and MATLAB editor artifacts.
+# The tracked scientific sources, kernels, results, and figures remain visible to Git.
+# Author: Pasquale Marzaioli
+
 # NAIF MICE / CSPICE toolkit (vendor distribution)
 mice/
 
